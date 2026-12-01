@@ -33,7 +33,6 @@ export const SAMPLE_USER: UserProfile = {
   fullName: 'Ananya Sharma',
   age: 32,
   emergencyContact: 'Rohan Sharma (+1 555-234-5678)',
-  profilePhoto: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
   createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
   onboarded: true,
   demoProfileType: 'green',
@@ -228,7 +227,6 @@ export const RED_SAMPLE_USER: UserProfile = {
   fullName: 'Vikram Mehta',
   age: 46,
   emergencyContact: 'Priya Mehta (+1 555-891-4420)',
-  profilePhoto: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
   createdAt: new Date(Date.now() - 45 * 86400000).toISOString(),
   onboarded: true,
   demoProfileType: 'red',
@@ -1050,9 +1048,10 @@ export async function seedDemoData(force = false, profileType: DemoProfileType =
     }
   );
 
-  try {
-    localStorage.setItem('hv_biometrics', JSON.stringify(isRed ? RED_BIOMETRICS : GREEN_BIOMETRICS));
-  } catch {}
+  await db.appKv.put({
+    key: 'biometrics',
+    value: isRed ? RED_BIOMETRICS : GREEN_BIOMETRICS,
+  });
 }
 
 export async function resetDatabase() {
@@ -1072,6 +1071,8 @@ export async function resetDatabase() {
       db.recordSharingConsents,
       db.stockAdjustments,
       db.dailyIssues,
+      db.chatHistory,
+      db.appKv,
       db.medicalConditions,
       db.surgeries,
       db.medicationHistory,
@@ -1094,6 +1095,8 @@ export async function resetDatabase() {
       await db.recordSharingConsents.clear();
       await db.stockAdjustments.clear();
       await db.dailyIssues.clear();
+      await db.chatHistory.clear();
+      await db.appKv.clear();
       await db.medicalConditions.clear();
       await db.surgeries.clear();
       await db.medicationHistory.clear();

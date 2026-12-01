@@ -2,18 +2,19 @@ import os
 import sqlite3
 import json
 from datetime import datetime
-from typing import List, Optional
-from fastapi import FastAPI, HTTPException, Request
+from typing import List, Optional, Dict, Any
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from routes.chat import router as chat_router
 from routes.admin import router as admin_router
 from routes.sync import router as sync_router
+from routes.auth import router as auth_router, get_current_user_dep
+from routes.vault import router as vault_router
 from routes.history import router as history_router
 from routes.doctor import router as doctor_router
 from routes.patient_sharing import router as patient_sharing_router
-from routes.auth import router as auth_router
 import doctor_store
 import rag_service
 import medlineplus
@@ -47,6 +48,7 @@ allowed_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins if allowed_origins else ["http://localhost:3000"],
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
@@ -59,6 +61,7 @@ app.include_router(history_router)
 app.include_router(doctor_router)
 app.include_router(patient_sharing_router)
 app.include_router(auth_router)
+app.include_router(vault_router)
 
 @app.on_event("startup")
 def startup_event():
@@ -156,7 +159,7 @@ def init_db():
     )
     """)
 
-    # Seed demo clinicians if empty
+    # Seed demo clinicians if empty (neutral icon avatars, no hardcoded stock photos)
     cursor.execute("SELECT COUNT(*) FROM clinicians")
     if cursor.fetchone()[0] == 0:
         demo_clinicians = [
@@ -164,7 +167,7 @@ def init_db():
                 "doc-01",
                 "Dr. Sarah Mitchell, MD",
                 "Internal Medicine & Preventative Health",
-                "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=150&auto=format&fit=crop&q=80",
+                "",
                 14,
                 75.0,
                 json.dumps(["video", "audio"]),
@@ -175,7 +178,7 @@ def init_db():
                 "doc-02",
                 "Dr. Rajesh Mehta, MD, FACC",
                 "Cardiology & Chronic Disease Management",
-                "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=150&auto=format&fit=crop&q=80",
+                "",
                 18,
                 110.0,
                 json.dumps(["video"]),
@@ -186,7 +189,7 @@ def init_db():
                 "doc-03",
                 "Dr. Elena Rostova, PharmD",
                 "Clinical Pharmacotherapy & Polypharmacy",
-                "https://images.unsplash.com/photo-1594824813515-7798365444a1?w=150&auto=format&fit=crop&q=80",
+                "",
                 11,
                 65.0,
                 json.dumps(["video", "audio"]),
@@ -197,7 +200,7 @@ def init_db():
                 "doc-04",
                 "Dr. Marcus Vance, MD",
                 "Endocrinology & Metabolic Health",
-                "https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=150&auto=format&fit=crop&q=80",
+                "",
                 16,
                 95.0,
                 json.dumps(["video"]),
@@ -208,6 +211,15 @@ def init_db():
         cursor.executemany("""
         INSERT INTO clinicians VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, demo_clinicians)
+    else:
+        cursor.execute("UPDATE clinicians SET avatar_url = '' WHERE avatar_url LIKE 'http%'")
+
+    # Ensure consultations & escalation_logs have user_id ownership column
+    for tbl in ("consultations", "escalation_logs"):
+        cursor.execute(f"PRAGMA table_info({tbl})")
+        cols = {row[1] for row in cursor.fetchall()}
+        if "user_id" not in cols:
+            cursor.execute(f"ALTER TABLE {tbl} ADD COLUMN user_id TEXT")
 
     conn.commit()
     conn.close()
@@ -287,15 +299,18 @@ def get_clinicians():
     return result
 
 @app.post("/api/consultations/book")
-def book_consultation(booking: BookingIn):
+def book_consultation(
+    booking: BookingIn,
+    current_user: Dict[str, Any] = Depends(get_current_user_dep),
+):
     doctor_store.init_doctor_db()
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
     INSERT OR REPLACE INTO consultations (
         id, clinician_id, clinician_name, specialty, date, time, status,
-        shared_consent_id, notes, booked_at, patient_id, patient_name, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        shared_consent_id, notes, booked_at, user_id, patient_id, patient_name, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         booking.id,
         booking.clinicianId,
@@ -307,8 +322,9 @@ def book_consultation(booking: BookingIn):
         booking.sharedConsentId,
         booking.notes,
         booking.bookedAt,
-        booking.patientId,
-        booking.patientName,
+        current_user["id"],
+        booking.patientId or current_user["id"],
+        booking.patientName or current_user.get("name"),
         doctor_store.utc_now_iso(),
     ))
     conn.commit()
@@ -316,7 +332,10 @@ def book_consultation(booking: BookingIn):
     return {"success": True, "bookingId": booking.id}
 
 @app.post("/api/caregiver/escalate-simulate")
-def simulate_escalation(payload: EscalationSimulateIn):
+def simulate_escalation(
+    payload: EscalationSimulateIn,
+    current_user: Dict[str, Any] = Depends(get_current_user_dep),
+):
     """
     Automated caregiver escalation. Evaluates user consent and quiet hours,
     and logs transparently to the persistent escalation audit log.
@@ -343,7 +362,8 @@ def simulate_escalation(payload: EscalationSimulateIn):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-    INSERT INTO escalation_logs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO escalation_logs (id, medication_id, medication_name, scheduled_time, caregiver_name, caregiver_phone, status, delivery_mode, payload, timestamp, user_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         event_id,
         payload.medicationId,
@@ -354,7 +374,8 @@ def simulate_escalation(payload: EscalationSimulateIn):
         status,
         delivery_mode,
         json.dumps(payload.dict()),
-        now_str
+        now_str,
+        current_user["id"],
     ))
     conn.commit()
     conn.close()
@@ -377,7 +398,10 @@ class AutoCallIn(BaseModel):
 
 
 @app.post("/api/caregiver/auto-call")
-def trigger_auto_call(payload: AutoCallIn):
+def trigger_auto_call(
+    payload: AutoCallIn,
+    current_user: Dict[str, Any] = Depends(get_current_user_dep),
+):
     """
     Automated emergency call engine: registers and logs the emergency automated voice dispatch
     event directly into the persistent database.
@@ -388,7 +412,8 @@ def trigger_auto_call(payload: AutoCallIn):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-    INSERT INTO escalation_logs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO escalation_logs (id, medication_id, medication_name, scheduled_time, caregiver_name, caregiver_phone, status, delivery_mode, payload, timestamp, user_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         event_id,
         "auto-call",
@@ -399,7 +424,8 @@ def trigger_auto_call(payload: AutoCallIn):
         "call_dispatched",
         "AUTOMATED_VOICE_CALL",
         json.dumps(payload.dict()),
-        now_str
+        now_str,
+        current_user["id"],
     ))
     conn.commit()
     conn.close()
@@ -422,7 +448,10 @@ class AutoMessageIn(BaseModel):
 
 
 @app.post("/api/caregiver/auto-message")
-def trigger_auto_message(payload: AutoMessageIn):
+def trigger_auto_message(
+    payload: AutoMessageIn,
+    current_user: Dict[str, Any] = Depends(get_current_user_dep),
+):
     """
     Automated message dispatch: registers the automated alert into the persistent database.
     """
@@ -432,7 +461,8 @@ def trigger_auto_message(payload: AutoMessageIn):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-    INSERT INTO escalation_logs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO escalation_logs (id, medication_id, medication_name, scheduled_time, caregiver_name, caregiver_phone, status, delivery_mode, payload, timestamp, user_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         event_id,
         f"auto-{payload.channel}",
@@ -443,7 +473,8 @@ def trigger_auto_message(payload: AutoMessageIn):
         "message_dispatched",
         f"AUTOMATED_{payload.channel.upper()}",
         json.dumps(payload.dict()),
-        now_str
+        now_str,
+        current_user["id"],
     ))
     conn.commit()
     conn.close()
@@ -454,29 +485,4 @@ def trigger_auto_message(payload: AutoMessageIn):
         "to": payload.phoneNumber,
         "recipientName": payload.recipientName,
         "message": f"Automated {payload.channel.upper()} alert recorded and dispatched to {payload.phoneNumber}."
-    }
-
-@app.post("/api/vault/backup")
-def backup_vault(data: EncryptedVaultIn):
-    vault_id = f"vault-{int(datetime.utcnow().timestamp())}"
-    now_str = datetime.utcnow().isoformat()
-
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("""
-    INSERT INTO encrypted_vaults VALUES (?, ?, ?, ?, ?)
-    """, (
-        vault_id,
-        data.userId,
-        json.dumps(data.payload),
-        data.payload.get("version", "1.0"),
-        now_str
-    ))
-    conn.commit()
-    conn.close()
-
-    return {
-        "success": True,
-        "vaultId": vault_id,
-        "message": "Zero-knowledge encrypted vault backup stored on server."
     }

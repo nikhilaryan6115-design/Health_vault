@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   AlertCircle,
   KeyRound,
+  User,
 } from 'lucide-react';
 import { VerifiedDoctorProfile } from '../types';
 import { fetchDoctorDirectory, loginDoctor } from '../utils/doctorApi';
@@ -168,11 +169,9 @@ export const DoctorLoginView: React.FC<DoctorLoginViewProps> = ({
                         : 'border-charcoal-200 hover:bg-charcoal-50'
                     }`}
                   >
-                    <img
-                      src={doc.avatarUrl}
-                      alt={doc.name}
-                      className="w-8 h-8 rounded-lg object-cover shrink-0"
-                    />
+                    <div className="w-8 h-8 rounded-full bg-charcoal-100 border border-charcoal-200 flex items-center justify-center shrink-0 text-charcoal-500">
+                      <User className="w-4 h-4" />
+                    </div>
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold text-charcoal-900 truncate">{doc.name}</p>
                       <p className="text-[10px] text-charcoal-500 truncate">{doc.specialty}</p>

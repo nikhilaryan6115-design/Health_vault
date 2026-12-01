@@ -31,6 +31,20 @@ def _login(email: str, password: str = "DoctorVault#2026") -> str:
     return resp.json()["token"]
 
 
+def _patient_headers(email: str = "doctor_test_patient@example.com") -> dict:
+    res = client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "PatientPass#2026", "fullName": "Test Patient"},
+    )
+    if res.status_code == 409:
+        res = client.post(
+            "/api/auth/login",
+            json={"email": email, "password": "PatientPass#2026"},
+        )
+    assert res.status_code == 200
+    return {"Authorization": f"Bearer {res.json()['token']}"}
+
+
 def test_unauthenticated_and_invalid_doctor_requests_blocked():
     assert client.get("/api/doctor/dashboard").status_code == 401
     assert client.get("/api/doctor/patients").status_code == 401
@@ -255,8 +269,10 @@ def test_doctor_authorization_consent_scope_and_revocation():
 
 def test_doctor_consultation_management():
     booking_id = "consult-rbac-01"
-    client.post(
+    p_headers = _patient_headers()
+    book_res = client.post(
         "/api/consultations/book",
+        headers=p_headers,
         json={
             "id": booking_id,
             "clinicianId": "doc-04",
@@ -585,12 +601,14 @@ def test_two_existing_patients_full_integration_and_isolation():
     )
 
     # Book consultation + grant consent for both existing patients to doc-01
+    p_headers = _patient_headers("existing_patient_sync@example.com")
     for pid, pname, cid, c_id, ai_share in [
         ("user-ananya-01", "Ananya Sharma", "consult-01", "consent-share-01", True),
         ("user-vikram-02", "Vikram Mehta", "consult-red-01", "consent-share-red-01", False),
     ]:
         client.post(
             "/api/consultations/book",
+            headers=p_headers,
             json={
                 "id": cid,
                 "clinicianId": "doc-01",

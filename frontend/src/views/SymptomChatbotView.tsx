@@ -32,6 +32,7 @@ import {
   MedicalConditionRecord,
   Medication,
   MedicationHistoryRecord,
+  PersistedChatMessage,
   SurgeryRecord,
   UploadedReportRecord,
   UserProfile,
@@ -64,6 +65,8 @@ interface SymptomChatbotViewProps {
   onToggleAiConsent?: (granted: boolean) => Promise<void>;
   onNavigateToHistory?: () => void;
   dailyIssues: DailyIssueLog[];
+  persistedMessages?: PersistedChatMessage[];
+  onUpdateChatHistory?: (messages: PersistedChatMessage[]) => Promise<void>;
   savedAiChats?: AiConversationEntry[];
   onSaveAiChatEntry?: (entry: AiConversationEntry) => Promise<void>;
   onToggleAiChatShare?: (entryId: string, shared: boolean) => Promise<void>;
@@ -173,6 +176,8 @@ export const SymptomChatbotView: React.FC<SymptomChatbotViewProps> = ({
   onToggleAiConsent,
   onNavigateToHistory,
   dailyIssues,
+  persistedMessages: _persistedMessages,
+  onUpdateChatHistory: _onUpdateChatHistory,
   savedAiChats = [],
   onSaveAiChatEntry,
   onToggleAiChatShare,
@@ -535,8 +540,8 @@ export const SymptomChatbotView: React.FC<SymptomChatbotViewProps> = ({
       consentGivenToSave: true,
     });
 
-    setMessages(prev =>
-      prev.map(m => (m.id === msg.id ? { ...m, savedToDoctorNotes: true } : m))
+    setMessages((prev) =>
+      prev.map((m) => (m.id === msg.id ? { ...m, savedToDoctorNotes: true } : m))
     );
   };
 

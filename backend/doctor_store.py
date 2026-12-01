@@ -257,7 +257,7 @@ def init_doctor_db() -> None:
                     "MED-REG-2012-8841",
                     "verified",
                     "doctor",
-                    "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=150&auto=format&fit=crop&q=80",
+                    "",
                     now_str,
                 ),
                 (
@@ -270,7 +270,7 @@ def init_doctor_db() -> None:
                     "MED-REG-2008-4419",
                     "verified",
                     "doctor",
-                    "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=150&auto=format&fit=crop&q=80",
+                    "",
                     now_str,
                 ),
                 (
@@ -283,7 +283,7 @@ def init_doctor_db() -> None:
                     "PHARM-REG-2015-3190",
                     "verified",
                     "doctor",
-                    "https://images.unsplash.com/photo-1594824813515-7798365444a1?w=150&auto=format&fit=crop&q=80",
+                    "",
                     now_str,
                 ),
                 (
@@ -296,7 +296,7 @@ def init_doctor_db() -> None:
                     "MED-REG-2010-6724",
                     "verified",
                     "doctor",
-                    "https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=150&auto=format&fit=crop&q=80",
+                    "",
                     now_str,
                 ),
             ]
@@ -310,6 +310,8 @@ def init_doctor_db() -> None:
                 """,
                 verified_doctors,
             )
+        else:
+            cursor.execute("UPDATE doctors SET avatar_url = '' WHERE avatar_url LIKE 'http%'")
 
         conn.commit()
     finally:

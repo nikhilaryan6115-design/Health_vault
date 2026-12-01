@@ -9,6 +9,7 @@ import {
   RecordSharingConsent,
   StockAdjustment,
   DailyIssueLog,
+  PersistedChatMessage,
   MedicalConditionRecord,
   SurgeryRecord,
   MedicationHistoryRecord,
@@ -19,8 +20,13 @@ import {
   GlucoseRecord,
   HeartRateRecord,
   ActivityRecord,
-  AiConversationEntry,
+  AiConversationEntry
 } from '../types';
+
+export interface AppKvRecord {
+  key: string;
+  value: any;
+}
 
 export class HealthVaultDB extends Dexie {
   userProfile!: Table<UserProfile, string>;
@@ -32,6 +38,8 @@ export class HealthVaultDB extends Dexie {
   recordSharingConsents!: Table<RecordSharingConsent, string>;
   stockAdjustments!: Table<StockAdjustment, string>;
   dailyIssues!: Table<DailyIssueLog, string>;
+  chatHistory!: Table<PersistedChatMessage, string>;
+  appKv!: Table<AppKvRecord, string>;
 
   // Personal Medical History & Vitals (strictly partitioned by userId)
   medicalConditions!: Table<MedicalConditionRecord, string>;
@@ -75,6 +83,10 @@ export class HealthVaultDB extends Dexie {
     });
     this.version(4).stores({
       aiConversations: 'id, userId, timestamp, sharedWithDoctor',
+    });
+    this.version(5).stores({
+      chatHistory: 'id',
+      appKv: 'key',
     });
   }
 }

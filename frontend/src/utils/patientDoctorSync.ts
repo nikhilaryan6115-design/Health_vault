@@ -11,6 +11,7 @@ import {
   grantDoctorSharingConsent,
   syncPatientVaultForSharing,
 } from './doctorApi';
+import { getAuthHeaders } from './vaultApi';
 
 export async function syncBundleToPatientVault(bundle: ExistingPatientBundle): Promise<{
   success: boolean;
@@ -99,7 +100,7 @@ export async function authorizeExistingPatientForDoctor(
 
   const bookRes = await fetch('/api/consultations/book', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify(bookingPayload),
   });
   if (!bookRes.ok) {

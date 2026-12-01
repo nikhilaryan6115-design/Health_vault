@@ -9,6 +9,10 @@ import {
   RecordSharingConsent,
   StockAdjustment,
   DailyIssueLog,
+  HealthTrackerConnection,
+  BiometricTelemetry,
+  PersistedChatMessage,
+  UserPreferences,
   MedicalConditionRecord,
   SurgeryRecord,
   MedicationHistoryRecord,
@@ -19,7 +23,7 @@ import {
   GlucoseRecord,
   HeartRateRecord,
   ActivityRecord,
-  AiConversationEntry,
+  AiConversationEntry
 } from '../types';
 
 export interface SyncSnapshot {
@@ -32,6 +36,10 @@ export interface SyncSnapshot {
   recordSharingConsents: RecordSharingConsent[];
   stockAdjustments: StockAdjustment[];
   dailyIssues: DailyIssueLog[];
+  healthTrackers?: HealthTrackerConnection[] | null;
+  biometrics?: BiometricTelemetry | null;
+  chatHistory?: PersistedChatMessage[];
+  preferences?: UserPreferences;
   medicalConditions?: MedicalConditionRecord[];
   surgeries?: SurgeryRecord[];
   medicationHistory?: MedicationHistoryRecord[];
@@ -178,6 +186,8 @@ export async function clearLocalVaultData(): Promise<void> {
       db.recordSharingConsents,
       db.stockAdjustments,
       db.dailyIssues,
+      db.chatHistory,
+      db.appKv,
     ],
     async () => {
       await Promise.all([
@@ -190,9 +200,16 @@ export async function clearLocalVaultData(): Promise<void> {
         db.recordSharingConsents.clear(),
         db.stockAdjustments.clear(),
         db.dailyIssues.clear(),
+        db.chatHistory.clear(),
+        db.appKv.clear(),
       ]);
     }
   );
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem('hv_connected_trackers');
+    localStorage.removeItem('hv_biometrics');
+    localStorage.removeItem('hv_auto_confirm_nfc');
+  }
 }
 
 export function getStoredSyncVersion(): number {
@@ -226,6 +243,8 @@ export async function exportDbSnapshot(): Promise<SyncSnapshot> {
     recordSharingConsents,
     stockAdjustments,
     dailyIssues,
+    chatHistory,
+    kvRows,
     medicalConditions,
     surgeries,
     medicationHistory,
@@ -247,6 +266,8 @@ export async function exportDbSnapshot(): Promise<SyncSnapshot> {
     db.recordSharingConsents.toArray(),
     db.stockAdjustments.toArray(),
     db.dailyIssues.toArray(),
+    db.chatHistory.toArray(),
+    db.appKv.toArray(),
     db.medicalConditions.toArray(),
     db.surgeries.toArray(),
     db.medicationHistory.toArray(),
@@ -260,6 +281,8 @@ export async function exportDbSnapshot(): Promise<SyncSnapshot> {
     db.aiConversations.toArray(),
   ]);
 
+  const kvMap = new Map(kvRows.map((r) => [r.key, r.value]));
+
   return {
     userProfile,
     medications,
@@ -270,6 +293,10 @@ export async function exportDbSnapshot(): Promise<SyncSnapshot> {
     recordSharingConsents,
     stockAdjustments,
     dailyIssues,
+    healthTrackers: kvMap.get('healthTrackers') ?? null,
+    biometrics: kvMap.get('biometrics') ?? null,
+    chatHistory,
+    preferences: kvMap.get('preferences') ?? {},
     medicalConditions,
     surgeries,
     medicationHistory,
@@ -297,6 +324,8 @@ export async function importDbSnapshot(snapshot: Partial<SyncSnapshot>): Promise
       db.recordSharingConsents,
       db.stockAdjustments,
       db.dailyIssues,
+      db.chatHistory,
+      db.appKv,
       db.medicalConditions,
       db.surgeries,
       db.medicationHistory,
@@ -351,6 +380,19 @@ export async function importDbSnapshot(snapshot: Partial<SyncSnapshot>): Promise
       if (Array.isArray(snapshot.dailyIssues)) {
         await db.dailyIssues.clear();
         if (snapshot.dailyIssues.length) await db.dailyIssues.bulkPut(snapshot.dailyIssues);
+      }
+      if (Array.isArray(snapshot.chatHistory)) {
+        await db.chatHistory.clear();
+        if (snapshot.chatHistory.length) await db.chatHistory.bulkPut(snapshot.chatHistory);
+      }
+      if (snapshot.healthTrackers !== undefined) {
+        await db.appKv.put({ key: 'healthTrackers', value: snapshot.healthTrackers });
+      }
+      if (snapshot.biometrics !== undefined) {
+        await db.appKv.put({ key: 'biometrics', value: snapshot.biometrics });
+      }
+      if (snapshot.preferences !== undefined) {
+        await db.appKv.put({ key: 'preferences', value: snapshot.preferences });
       }
       if (Array.isArray(snapshot.medicalConditions)) {
         await db.medicalConditions.clear();
@@ -410,6 +452,12 @@ export async function fetchSyncInfo(): Promise<{ localIp: string | null; lanIps:
   }
 }
 
+function _authHeaders(): Record<string, string> {
+  if (typeof localStorage === 'undefined') return {};
+  const token = localStorage.getItem('hv_auth_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export async function pullSyncRoom(
   roomCode: string,
   sinceVersion?: number
@@ -417,7 +465,9 @@ export async function pullSyncRoom(
   try {
     const code = normalizeRoomCode(roomCode);
     const qs = sinceVersion !== undefined ? `?sinceVersion=${sinceVersion}` : '';
-    const res = await fetch(`/api/sync/room/${encodeURIComponent(code)}${qs}`);
+    const res = await fetch(`/api/sync/room/${encodeURIComponent(code)}${qs}`, {
+      headers: _authHeaders(),
+    });
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -449,7 +499,10 @@ export async function pushSyncRoom(
 
     const res = await fetch(`/api/sync/room/${encodeURIComponent(code)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ..._authHeaders(),
+      },
       body: JSON.stringify({
         deviceId,
         deviceLabel,
@@ -519,7 +572,12 @@ export function subscribeSyncRoom(
   const connectSse = () => {
     if (closed || typeof EventSource === 'undefined') return;
     try {
-      eventSource = new EventSource(`/api/sync/room/${encodeURIComponent(code)}/stream`);
+      const token =
+        typeof localStorage !== 'undefined' ? localStorage.getItem('hv_auth_token') : null;
+      const tokenQs = token ? `?token=${encodeURIComponent(token)}` : '';
+      eventSource = new EventSource(
+        `/api/sync/room/${encodeURIComponent(code)}/stream${tokenQs}`
+      );
 
       eventSource.addEventListener('connected', (evt: Event) => {
         if (closed) return;
