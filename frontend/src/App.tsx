@@ -38,6 +38,7 @@ import { SyncDevicesModal } from './components/SyncDevicesModal';
 import { DoctorPortal } from './doctor/DoctorPortal';
 import { LoginPage } from './components/LoginPage';
 import { playNfcTapChime } from './utils/sound';
+import { apiUrl } from './utils/apiConfig';
 import {
   fetchPatientDoctorActivity,
   grantDoctorSharingConsent,
@@ -825,7 +826,7 @@ export const App: React.FC = () => {
 
     // Optional backend sync
     try {
-      await fetch('/api/caregiver/escalate-simulate', {
+      await fetch(apiUrl('/api/caregiver/escalate-simulate'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -916,7 +917,7 @@ export const App: React.FC = () => {
 
     // Sync booking & explicit consent with FastAPI backend for Doctor Portal access
     try {
-      await fetch('/api/consultations/book', {
+      await fetch(apiUrl('/api/consultations/book'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

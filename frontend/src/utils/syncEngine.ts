@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { apiUrl } from './apiConfig';
 import {
   UserProfile,
   Medication,
@@ -444,7 +445,7 @@ export async function importDbSnapshot(snapshot: Partial<SyncSnapshot>): Promise
 
 export async function fetchSyncInfo(): Promise<{ localIp: string | null; lanIps: string[] }> {
   try {
-    const res = await fetch('/api/sync/info');
+    const res = await fetch(apiUrl('/api/sync/info'));
     if (!res.ok) return { localIp: null, lanIps: [] };
     return await res.json();
   } catch {
@@ -465,7 +466,7 @@ export async function pullSyncRoom(
   try {
     const code = normalizeRoomCode(roomCode);
     const qs = sinceVersion !== undefined ? `?sinceVersion=${sinceVersion}` : '';
-    const res = await fetch(`/api/sync/room/${encodeURIComponent(code)}${qs}`, {
+    const res = await fetch(apiUrl(`/api/sync/room/${encodeURIComponent(code)}${qs}`), {
       headers: _authHeaders(),
     });
     if (!res.ok) return null;
@@ -497,7 +498,7 @@ export async function pushSyncRoom(
       ...event,
     };
 
-    const res = await fetch(`/api/sync/room/${encodeURIComponent(code)}`, {
+    const res = await fetch(apiUrl(`/api/sync/room/${encodeURIComponent(code)}`), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -576,7 +577,7 @@ export function subscribeSyncRoom(
         typeof localStorage !== 'undefined' ? localStorage.getItem('hv_auth_token') : null;
       const tokenQs = token ? `?token=${encodeURIComponent(token)}` : '';
       eventSource = new EventSource(
-        `/api/sync/room/${encodeURIComponent(code)}/stream${tokenQs}`
+        apiUrl(`/api/sync/room/${encodeURIComponent(code)}/stream${tokenQs}`)
       );
 
       eventSource.addEventListener('connected', (evt: Event) => {

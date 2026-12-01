@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { CaregiverConfig, Medication } from '../types';
 import { getAuthHeaders } from '../utils/vaultApi';
+import { apiUrl } from '../utils/apiConfig';
 
 interface AutoCallModalProps {
   isOpen: boolean;
@@ -181,7 +182,7 @@ export const AutoCallModal: React.FC<AutoCallModalProps> = ({
       }, 1000);
 
       // Log automated call to backend
-      fetch('/api/caregiver/auto-call', {
+      fetch(apiUrl('/api/caregiver/auto-call'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

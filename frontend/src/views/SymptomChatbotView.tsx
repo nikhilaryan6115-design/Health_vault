@@ -40,10 +40,13 @@ import {
 import {
   sendChatMessage,
   fetchChatbotStatus,
+  fetchOllamaHealth,
   MedicalCitation,
   ChatbotStatusResponse,
   RelevantHistoryItem,
   PersonalHistoryPayload,
+  OllamaHealthCheckResult,
+  OllamaConnectionState
 } from '../utils/chatbotApi';
 import { EmergencyBanner } from '../components/EmergencyBanner';
 import { MedicalKnowledgeModal } from '../components/MedicalKnowledgeModal';
@@ -202,6 +205,13 @@ export const SymptomChatbotView: React.FC<SymptomChatbotViewProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentEmergency, setCurrentEmergency] = useState<any | null>(null);
   const [statusData, setStatusData] = useState<ChatbotStatusResponse | null>(null);
+  const [ollamaHealth, setOllamaHealth] = useState<OllamaHealthCheckResult>({
+    state: 'CONNECTING',
+    status: 'offline',
+    provider: 'ollama',
+    model: null,
+    model_available: false,
+  });
   const [isKbModalOpen, setIsKbModalOpen] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -263,15 +273,24 @@ export const SymptomChatbotView: React.FC<SymptomChatbotViewProps> = ({
   const [manualNotes, setManualNotes] = useState('');
   const [copiedSummary, setCopiedSummary] = useState(false);
 
-  // Poll status on mount
-  const refreshStatus = async () => {
-    const data = await fetchChatbotStatus();
-    setStatusData(data);
+  // Poll FastAPI Ollama health & KB status with timeout + retry
+  const refreshStatus = async (showConnecting: boolean = false) => {
+    if (showConnecting) {
+      setOllamaHealth(prev => ({ ...prev, state: 'CONNECTING' }));
+    }
+    const [healthRes, statusRes] = await Promise.all([
+      fetchOllamaHealth(2, 5000),
+      fetchChatbotStatus(),
+    ]);
+    setOllamaHealth(healthRes);
+    if (statusRes) {
+      setStatusData(statusRes);
+    }
   };
 
   useEffect(() => {
-    refreshStatus();
-    const interval = setInterval(refreshStatus, 15000);
+    refreshStatus(true);
+    const interval = setInterval(() => refreshStatus(false), 15000);
     return () => clearInterval(interval);
   }, []);
 
@@ -637,25 +656,59 @@ export const SymptomChatbotView: React.FC<SymptomChatbotViewProps> = ({
               <div>
                 <div className="flex items-center space-x-2">
                   <h2 className="text-xs font-bold text-charcoal-900">HealthVault Medical Assistant</h2>
-                  {/* Ollama Status Chip */}
-                  <span
-                    className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                      statusData?.ollama?.is_running
+                  {/* Ollama Status Chip: ONLINE | CONNECTING | OFFLINE | ERROR */}
+                  {(() => {
+                    const state: OllamaConnectionState = ollamaHealth.state;
+                    const chipStyle =
+                      state === 'ONLINE'
                         ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        statusData?.ollama?.is_running ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
-                      }`}
-                    />
-                    <span>
-                      {statusData?.ollama?.is_running
-                        ? `Ollama: ${statusData.ollama.configured_model}`
-                        : 'Ollama: Offline (Start `ollama serve`)'}
-                    </span>
-                  </span>
+                        : state === 'CONNECTING'
+                        ? 'bg-sky-100 text-sky-800'
+                        : state === 'ERROR'
+                        ? 'bg-rose-100 text-rose-800'
+                        : 'bg-amber-100 text-amber-800';
+                    const dotStyle =
+                      state === 'ONLINE'
+                        ? 'bg-emerald-500 animate-pulse'
+                        : state === 'CONNECTING'
+                        ? 'bg-sky-500 animate-ping'
+                        : state === 'ERROR'
+                        ? 'bg-rose-500'
+                        : 'bg-amber-500';
+                    const label =
+                      state === 'ONLINE'
+                        ? `ONLINE · ${ollamaHealth.model || 'ollama'}`
+                        : state === 'CONNECTING'
+                        ? 'CONNECTING...'
+                        : state === 'ERROR'
+                        ? 'ERROR · Health check failed'
+                        : ollamaHealth.reason === 'model_missing'
+                        ? `OFFLINE · Model unavailable`
+                        : 'OFFLINE · AI unavailable';
+
+                    return (
+                      <div className="inline-flex items-center space-x-1.5">
+                        <span
+                          className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${chipStyle}`}
+                          title={ollamaHealth.message || 'Ollama AI status'}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${dotStyle}`} />
+                          <span>{label}</span>
+                        </span>
+                        {(state === 'OFFLINE' || state === 'ERROR') && (
+                          <button
+                            type="button"
+                            onClick={() => refreshStatus(true)}
+                            className="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded-full bg-white border border-charcoal-200 hover:bg-charcoal-50 text-[9px] font-semibold text-charcoal-700 transition-colors"
+                            title="Retry Ollama health check"
+                          >
+                            <RotateCcw className="w-2.5 h-2.5" />
+                            <span>Retry</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <span className="text-[10px] text-emerald-700 font-medium">
                   Grounded in MedlinePlus & Clinical Guidelines · No Cloud Data Egress

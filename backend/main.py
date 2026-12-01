@@ -5,7 +5,31 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
+
+def _load_local_env() -> None:
+    """Loads key=value pairs from backend/.env if present without overriding OS env vars."""
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.exists(env_path):
+        return
+    try:
+        with open(env_path, "r", encoding="utf-8") as fh:
+            for raw in fh:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                key = k.strip()
+                val = v.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = val
+    except OSError:
+        pass
+
+
+_load_local_env()
 
 from routes.chat import router as chat_router
 from routes.admin import router as admin_router
@@ -18,6 +42,7 @@ from routes.patient_sharing import router as patient_sharing_router
 import doctor_store
 import rag_service
 import medlineplus
+import ollama_client
 
 from security import SecurityHeadersMiddleware, RateLimitMiddleware
 
@@ -42,8 +67,11 @@ _default_origins = (
 _vercel_url = os.getenv("VERCEL_URL")
 if _vercel_url:
     _default_origins += f",https://{_vercel_url}"
+_frontend_url = os.getenv("FRONTEND_URL")
+if _frontend_url:
+    _default_origins += f",{_frontend_url.rstrip('/')}"
 raw_origins = os.getenv("CORS_ORIGINS", _default_origins)
-allowed_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
+allowed_origins = [o.strip().rstrip("/") for o in raw_origins.split(",") if o.strip()]
 
 app.add_middleware(
     CORSMiddleware,
@@ -271,9 +299,41 @@ def health_check():
     return {
         "status": "healthy",
         "service": "HealthVault Backend",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "timestamp": datetime.utcnow().isoformat()
     }
+
+
+@app.get("/api/health/ollama")
+async def ollama_health_check():
+    """
+    Verifies whether the configured Ollama server is reachable and the target model
+    is installed. Returns HTTP 200 when ready and HTTP 503 when unavailable, without
+    exposing internal server URLs, credentials, or stack traces.
+    """
+    health = await ollama_client.check_ollama_health()
+    if health.get("status") == "online" and health.get("model_available"):
+        return JSONResponse(
+            status_code=200,
+            content={
+                "status": "online",
+                "provider": "ollama",
+                "model": health["model"],
+                "model_available": True,
+            },
+        )
+
+    return JSONResponse(
+        status_code=503,
+        content={
+            "status": "offline",
+            "provider": "ollama",
+            "model": health.get("model"),
+            "model_available": False,
+            "reason": health.get("reason", "offline"),
+            "message": "AI service temporarily unavailable",
+        },
+    )
 
 @app.get("/api/clinicians", response_model=List[ClinicianOut])
 def get_clinicians():

@@ -22,6 +22,7 @@ import {
 import { CaregiverConfig, EscalationEvent, Medication } from '../types';
 import { fireDoseConfetti } from '../utils/confetti';
 import { getAuthHeaders } from '../utils/vaultApi';
+import { apiUrl } from '../utils/apiConfig';
 
 interface CaregiverViewProps {
   caregiver: CaregiverConfig | null;
@@ -231,7 +232,7 @@ export const CaregiverView: React.FC<CaregiverViewProps> = ({
         setAutoCallStatus('dialing');
         setSimulationStatusLog(`📞 Disagreeing unconfirmed grace period: Initiating automated call to ${name} at ${phone}...`);
 
-        fetch('/api/caregiver/auto-call', {
+        fetch(apiUrl('/api/caregiver/auto-call'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -287,7 +288,7 @@ export const CaregiverView: React.FC<CaregiverViewProps> = ({
     setManualCallResult(null);
     const targetMed = medications.find(m => m.id === selectedMedId) || medications[0];
     try {
-      const res = await fetch('/api/caregiver/auto-call', {
+      const res = await fetch(apiUrl('/api/caregiver/auto-call'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

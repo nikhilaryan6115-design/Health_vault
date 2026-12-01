@@ -14,6 +14,7 @@ import {
   BookOpen
 } from 'lucide-react';
 import { sanitizeInput, isValidMedicalUrl } from '../utils/sanitize';
+import { apiUrl } from '../utils/apiConfig';
 
 interface IndexedDoc {
   document_id: string;
@@ -61,7 +62,7 @@ export const MedicalKnowledgeModal: React.FC<MedicalKnowledgeModalProps> = ({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/admin/docs', {
+      const res = await fetch(apiUrl('/api/admin/docs'), {
         headers: {
           'X-Admin-Token': adminToken,
         },
@@ -90,7 +91,7 @@ export const MedicalKnowledgeModal: React.FC<MedicalKnowledgeModalProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const res = await fetch('/api/admin/medlineplus/sync', {
+      const res = await fetch(apiUrl('/api/admin/medlineplus/sync'), {
         method: 'POST',
         headers: {
           'X-Admin-Token': adminToken,
@@ -128,7 +129,7 @@ export const MedicalKnowledgeModal: React.FC<MedicalKnowledgeModalProps> = ({
     if (cleanPublisher) formData.append('publisher', cleanPublisher);
 
     try {
-      const res = await fetch('/api/admin/docs/upload', {
+      const res = await fetch(apiUrl('/api/admin/docs/upload'), {
         method: 'POST',
         headers: {
           'X-Admin-Token': adminToken,
@@ -170,7 +171,7 @@ export const MedicalKnowledgeModal: React.FC<MedicalKnowledgeModalProps> = ({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch('/api/admin/docs/url', {
+      const res = await fetch(apiUrl('/api/admin/docs/url'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -203,7 +204,7 @@ export const MedicalKnowledgeModal: React.FC<MedicalKnowledgeModalProps> = ({
   const handleDelete = async (docId: string) => {
     if (!confirm('Are you sure you want to remove this medical document from ChromaDB?')) return;
     try {
-      const res = await fetch(`/api/admin/docs/${docId}`, {
+      const res = await fetch(apiUrl(`/api/admin/docs/${docId}`), {
         method: 'DELETE',
         headers: {
           'X-Admin-Token': adminToken,

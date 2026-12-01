@@ -19,6 +19,7 @@ import { isWebCryptoAvailable } from '../utils/crypto';
 import { isWebNfcSupported } from '../utils/nfc';
 import { SyncConnectionState } from '../utils/syncEngine';
 import { AuthUser } from '../utils/authApi';
+import { apiUrl } from '../utils/apiConfig';
 
 interface SettingsViewProps {
   user: UserProfile | null;
@@ -70,10 +71,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [user, authUser?.fullName]);
 
   React.useEffect(() => {
-    fetch('/api/health')
+    fetch(apiUrl('/api/health'))
       .then(res => res.json())
       .then(data => {
-        setBackendStatus(data.status === 'healthy' ? 'Online (FastAPI :8000)' : 'Error');
+        setBackendStatus(data.status === 'healthy' ? 'Online (FastAPI Backend)' : 'Error');
       })
       .catch(() => {
         setBackendStatus('Local Offline Fallback (FastAPI optional)');

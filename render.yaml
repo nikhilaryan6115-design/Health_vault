@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: healthvault-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: OLLAMA_BASE_URL
+        sync: false
+      - key: OLLAMA_MODEL
+        value: llama3.2:1b
+      - key: OLLAMA_API_KEY
+        sync: false
+      - key: OLLAMA_REQUEST_TIMEOUT
+        value: "60"
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://healthvault-acbh.vercel.app

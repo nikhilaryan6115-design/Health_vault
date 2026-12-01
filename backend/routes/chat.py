@@ -152,6 +152,8 @@ Write a compassionate, clear educational response organized into these 5 short s
 
 async def _execute_chat_pipeline(payload: ChatMessageIn) -> ChatResponseOut:
     user_query = payload.message.strip()
+    if not user_query:
+        raise HTTPException(status_code=400, detail="Symptom message cannot be empty.")
     active_user_id = (payload.userId or "local-user").strip()
 
     # 1. PERSONALIZED MEDICAL HISTORY RETRIEVAL (strictly consent-gated & user-isolated)
@@ -325,18 +327,28 @@ async def process_chat_message(payload: ChatMessageIn):
 @router.get("/status")
 async def get_chatbot_status():
     """
-    Returns live connectivity status of the local Ollama LLM and the ChromaDB knowledge base.
+    Returns live connectivity status of the configured Ollama LLM and knowledge base.
+    Omits private endpoint URLs and internal filesystem paths.
     """
     ollama_status = await ollama_client.check_ollama_health()
     kb_status = rag_service.get_status()
 
     return {
-        "ollama": ollama_status,
+        "ollama": {
+            "status": ollama_status["status"],
+            "provider": ollama_status["provider"],
+            "is_running": ollama_status["is_running"],
+            "configured_model": ollama_status["configured_model"],
+            "model_available": ollama_status["model_available"],
+            "model_installed": ollama_status["model_installed"],
+            "available_models": ollama_status.get("available_models", []),
+            "reason": ollama_status.get("reason"),
+            "error": ollama_status.get("error"),
+        },
         "knowledge_base": {
             "status": kb_status["status"],
             "total_documents": kb_status["total_documents"],
             "total_chunks": kb_status["total_chunks"],
             "embedding_model": kb_status["embedding_model"],
-            "storage_path": kb_status["storage_path"]
         }
     }

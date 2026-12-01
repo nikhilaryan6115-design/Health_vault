@@ -1,0 +1,14 @@
+# Option A / Option B: Authenticated HTTPS Reverse Proxy for Ollama
+# Keeps Ollama bound strictly to 127.0.0.1:11434 and requires a secret Bearer token.
+# Replace `ollama.yourdomain.com` and `$OLLAMA_API_KEY` before starting Caddy.
+
+ollama.yourdomain.com {
+	@unauthorized {
+		not header Authorization "Bearer {$OLLAMA_API_KEY}"
+	}
+	respond @unauthorized "Unauthorized" 401
+
+	reverse_proxy 127.0.0.1:11434 {
+		flush_interval -1
+	}
+}
