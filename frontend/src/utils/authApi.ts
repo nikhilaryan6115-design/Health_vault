@@ -1,4 +1,5 @@
 import { getDeviceId, getDeviceLabel } from './syncEngine';
+import { apiUrl } from './apiConfig';
 
 export interface AuthUser {
   id: string;
@@ -75,7 +76,7 @@ async function parseErrorMessage(res: Response, fallback: string): Promise<strin
 export async function fetchAuthConfig(): Promise<AuthConfig> {
   const envClientId = ((import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '').trim();
   try {
-    const res = await fetch('/api/auth/config');
+    const res = await fetch(apiUrl('/api/auth/config'));
     if (res.ok) {
       const data = await res.json();
       const clientId = (data.googleClientId || envClientId || '').trim() || null;
@@ -94,7 +95,7 @@ export async function fetchAuthConfig(): Promise<AuthConfig> {
 }
 
 export async function saveGoogleClientId(googleClientId: string): Promise<AuthConfig> {
-  const res = await fetch('/api/auth/config/google', {
+  const res = await fetch(apiUrl('/api/auth/config/google'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ googleClientId: googleClientId.trim() }),
@@ -114,7 +115,7 @@ export async function registerAccount(params: {
   password: string;
   fullName: string;
 }): Promise<AuthResponse> {
-  const res = await fetch('/api/auth/register', {
+  const res = await fetch(apiUrl('/api/auth/register'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -135,7 +136,7 @@ export async function loginAccount(params: {
   email: string;
   password: string;
 }): Promise<AuthResponse> {
-  const res = await fetch('/api/auth/login', {
+  const res = await fetch(apiUrl('/api/auth/login'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -158,7 +159,7 @@ export async function loginWithGoogle(params: {
   devEmail?: string;
   devName?: string;
 }): Promise<AuthResponse> {
-  const res = await fetch('/api/auth/google', {
+  const res = await fetch(apiUrl('/api/auth/google'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -182,7 +183,7 @@ export async function fetchCurrentSession(): Promise<{
   const token = getStoredAuthToken();
   if (!token) return null;
   try {
-    const res = await fetch('/api/auth/me', {
+    const res = await fetch(apiUrl('/api/auth/me'), {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status === 401) {
@@ -202,7 +203,7 @@ export async function sendAuthHeartbeat(): Promise<ActiveDeviceSession[] | null>
   const token = getStoredAuthToken();
   if (!token) return null;
   try {
-    const res = await fetch('/api/auth/heartbeat', {
+    const res = await fetch(apiUrl('/api/auth/heartbeat'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -223,7 +224,7 @@ export async function logoutCurrentDevice(): Promise<void> {
   const token = getStoredAuthToken();
   if (!token) return;
   try {
-    await fetch('/api/auth/logout', {
+    await fetch(apiUrl('/api/auth/logout'), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -236,7 +237,7 @@ export async function resetAccountPassword(params: {
   email: string;
   newPassword: string;
 }): Promise<AuthResponse> {
-  const res = await fetch('/api/auth/reset-password', {
+  const res = await fetch(apiUrl('/api/auth/reset-password'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -258,7 +259,7 @@ export async function requestPairCode(): Promise<{ pairCode: string; expiresAt: 
   const token = getStoredAuthToken();
   if (!token) return null;
   try {
-    const res = await fetch('/api/auth/pair-code', {
+    const res = await fetch(apiUrl('/api/auth/pair-code'), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -270,7 +271,7 @@ export async function requestPairCode(): Promise<{ pairCode: string; expiresAt: 
 }
 
 export async function loginWithPairCode(pairCode: string): Promise<AuthResponse> {
-  const res = await fetch('/api/auth/pair-login', {
+  const res = await fetch(apiUrl('/api/auth/pair-login'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

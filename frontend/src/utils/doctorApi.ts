@@ -9,6 +9,7 @@ import {
   DoctorDashboardData,
   VerifiedDoctorProfile,
 } from '../types';
+import { apiUrl } from './apiConfig';
 
 const STORAGE_DOCTOR_TOKEN = 'hv_doctor_session_token';
 const STORAGE_DOCTOR_PROFILE = 'hv_doctor_profile';
@@ -60,7 +61,7 @@ async function doctorFetch<T>(path: string, options: RequestInit = {}): Promise<
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(apiUrl(path), { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401) {
@@ -72,7 +73,7 @@ async function doctorFetch<T>(path: string, options: RequestInit = {}): Promise<
 }
 
 export async function fetchDoctorDirectory(): Promise<VerifiedDoctorProfile[]> {
-  const res = await fetch('/api/doctor/directory');
+  const res = await fetch(apiUrl('/api/doctor/directory'));
   if (!res.ok) return [];
   const data = await res.json();
   return data.doctors || [];
@@ -239,7 +240,7 @@ export async function syncPatientVaultForSharing(payload: {
   profile: Record<string, any>;
   records: Record<string, any>;
 }): Promise<{ success: boolean; patientNfcUid: string }> {
-  const res = await fetch('/api/patient/vault/sync', {
+  const res = await fetch(apiUrl('/api/patient/vault/sync'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -266,7 +267,7 @@ export async function grantDoctorSharingConsent(payload: {
   expiresInDays?: number;
   expiresAt?: string;
 }): Promise<{ success: boolean; consentId: string; expiresAt?: string }> {
-  const res = await fetch('/api/patient/consents', {
+  const res = await fetch(apiUrl('/api/patient/consents'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -280,7 +281,7 @@ export async function revokeDoctorSharingConsent(
   patientId?: string
 ): Promise<void> {
   const qs = patientId ? `?patientId=${encodeURIComponent(patientId)}` : '';
-  await fetch(`/api/patient/consents/${encodeURIComponent(consentId)}/revoke${qs}`, {
+  await fetch(apiUrl(`/api/patient/consents/${encodeURIComponent(consentId)}/revoke${qs}`), {
     method: 'POST',
   });
 }
@@ -290,7 +291,7 @@ export async function linkPatientEmergencyNfcCard(
   patientName: string,
   patientNfcUid: string
 ): Promise<{ success: boolean; patientNfcUid: string }> {
-  const res = await fetch('/api/patient/nfc-card', {
+  const res = await fetch(apiUrl('/api/patient/nfc-card'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ patientId, patientName, patientNfcUid }),
@@ -307,7 +308,7 @@ export async function fetchPatientDoctorActivity(patientId: string): Promise<{
   auditLogs: any[];
 } | null> {
   try {
-    const res = await fetch(`/api/patient/overview/${encodeURIComponent(patientId)}`);
+    const res = await fetch(apiUrl(`/api/patient/overview/${encodeURIComponent(patientId)}`));
     if (!res.ok) return null;
     return res.json();
   } catch {

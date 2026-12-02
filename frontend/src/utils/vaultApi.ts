@@ -1,5 +1,6 @@
 import { MedicalDocumentMeta } from '../types';
 import { getStoredAuthToken } from './authApi';
+import { apiUrl } from './apiConfig';
 import {
   SyncEventMetadata,
   SyncSnapshot,
@@ -34,7 +35,7 @@ export async function fetchFullVaultFromServer(): Promise<FullVaultResponse | nu
   const token = getStoredAuthToken();
   if (!token) return null;
   try {
-    const res = await fetch('/api/vault/full', {
+    const res = await fetch(apiUrl('/api/vault/full'), {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return null;
@@ -69,7 +70,7 @@ export async function saveFullVaultToServer(
       ...event,
     };
 
-    const res = await fetch('/api/vault/full', {
+    const res = await fetch(apiUrl('/api/vault/full'), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -110,7 +111,7 @@ export async function listUserDocuments(): Promise<MedicalDocumentMeta[]> {
   const token = getStoredAuthToken();
   if (!token) return [];
   try {
-    const res = await fetch('/api/vault/documents', {
+    const res = await fetch(apiUrl('/api/vault/documents'), {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return [];
@@ -142,7 +143,7 @@ export async function uploadUserDocument(params: {
   form.append('reportDate', params.reportDate || '');
   form.append('notes', params.notes || '');
 
-  const res = await fetch('/api/vault/documents', {
+  const res = await fetch(apiUrl('/api/vault/documents'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: form,
@@ -163,7 +164,7 @@ export async function uploadUserDocument(params: {
 export async function downloadUserDocument(doc: MedicalDocumentMeta): Promise<void> {
   const token = getStoredAuthToken();
   if (!token) throw new Error('Authentication required');
-  const res = await fetch(`/api/vault/documents/${encodeURIComponent(doc.id)}/download`, {
+  const res = await fetch(apiUrl(`/api/vault/documents/${encodeURIComponent(doc.id)}/download`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error('Unable to download document.');
@@ -179,7 +180,7 @@ export async function downloadUserDocument(doc: MedicalDocumentMeta): Promise<vo
 export async function deleteUserDocument(docId: string): Promise<void> {
   const token = getStoredAuthToken();
   if (!token) throw new Error('Authentication required');
-  const res = await fetch(`/api/vault/documents/${encodeURIComponent(docId)}`, {
+  const res = await fetch(apiUrl(`/api/vault/documents/${encodeURIComponent(docId)}`), {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -190,7 +191,7 @@ export async function listServerVaultBackups(): Promise<VaultBackupMeta[]> {
   const token = getStoredAuthToken();
   if (!token) return [];
   try {
-    const res = await fetch('/api/vault/backups', {
+    const res = await fetch(apiUrl('/api/vault/backups'), {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return [];
@@ -204,7 +205,7 @@ export async function listServerVaultBackups(): Promise<VaultBackupMeta[]> {
 export async function createServerVaultBackup(payload: Record<string, any>): Promise<VaultBackupMeta> {
   const token = getStoredAuthToken();
   if (!token) throw new Error('Authentication required');
-  const res = await fetch('/api/vault/backup', {
+  const res = await fetch(apiUrl('/api/vault/backup'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -224,7 +225,7 @@ export async function createServerVaultBackup(payload: Record<string, any>): Pro
 export async function fetchServerVaultBackup(vaultId: string): Promise<any> {
   const token = getStoredAuthToken();
   if (!token) throw new Error('Authentication required');
-  const res = await fetch(`/api/vault/backups/${encodeURIComponent(vaultId)}`, {
+  const res = await fetch(apiUrl(`/api/vault/backups/${encodeURIComponent(vaultId)}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error('Failed to retrieve encrypted backup.');

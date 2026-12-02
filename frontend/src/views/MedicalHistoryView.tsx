@@ -38,6 +38,7 @@ import {
   UserProfile,
   VerificationStatus,
 } from '../types';
+import { apiUrl } from '../utils/apiConfig';
 
 interface MedicalHistoryViewProps {
   user: UserProfile | null;
@@ -383,7 +384,7 @@ export const MedicalHistoryView: React.FC<MedicalHistoryViewProps> = ({
       try {
         const fd = new FormData();
         fd.append('file', file);
-        const res = await fetch('/api/history/extract-report', { method: 'POST', body: fd });
+        const res = await fetch(apiUrl('/api/history/extract-report'), { method: 'POST', body: fd });
         const data = await res.json();
         if (res.ok && data.extractedText) {
           setRepExtracted(data.extractedText);

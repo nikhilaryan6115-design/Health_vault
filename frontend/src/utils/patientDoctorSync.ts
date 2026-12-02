@@ -12,6 +12,7 @@ import {
   syncPatientVaultForSharing,
 } from './doctorApi';
 import { getAuthHeaders } from './vaultApi';
+import { apiUrl } from './apiConfig';
 
 export async function syncBundleToPatientVault(bundle: ExistingPatientBundle): Promise<{
   success: boolean;
@@ -98,7 +99,7 @@ export async function authorizeExistingPatientForDoctor(
         patientName: bundle.user.fullName,
       };
 
-  const bookRes = await fetch('/api/consultations/book', {
+  const bookRes = await fetch(apiUrl('/api/consultations/book'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify(bookingPayload),
